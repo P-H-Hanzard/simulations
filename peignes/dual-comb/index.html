@@ -76,7 +76,7 @@ button[aria-pressed=true]{border-color:var(--c1);color:var(--c1);font-weight:600
 <aside class="ctl" aria-label="Réglages">
  <h2>Préréglages</h2>
  <div class="presets" id="presets">
-  <button data-p="typique">Typique</button><button data-p="absorption">Absorption</button><button data-p="repliement">Repliement</button><button data-p="chirp">Chirp</button>
+  <button data-p="typique">Typique</button><button data-p="absorption">Absorption</button><button data-p="repliement">Repliement</button><button data-p="basse">Basse cadence</button>
  </div>
  <h2>Peignes</h2><div id="g-peignes"></div>
  <label class="row"><span>Enveloppe spectrale</span><span></span><select id="env"><option value="plat">Plate (raies d'égale amplitude)</option><option value="gauss">Gaussienne</option></select></label>
@@ -99,7 +99,7 @@ footer{color:var(--mut);font-size:13px}
  <div><h3>Le battement</h3><p>La paire de raies d'indice n bat à f<sub>n</sub> = |δ + n·Δf<sub>rep</sub>|. Le spectre optique est recopié dans le domaine RF, comprimé d'un facteur f<sub>rep</sub>/Δf<sub>rep</sub>. L'interférogramme se répète toutes les 1/Δf<sub>rep</sub>.</p></div>
  <div><h3>Éviter le repliement</h3><p>Chaque raie RF doit rester entre 0 et f<sub>rep</sub>/2 :
  <span class="eq">δ > N·Δf<sub>rep</sub> et δ + N·Δf<sub>rep</sub> < f<sub>rep</sub>/2</span>Le meilleur choix est δ = f<sub>rep</sub>/4, ce qui autorise Δf<sub>rep</sub> ≤ f<sub>rep</sub>/(4N).</p></div>
- <div><h3>Absorption et phase</h3><p>Une raie lorentzienne sur le trajet du peigne 1 modifie l'amplitude et la phase (Kramers-Kronig) de chaque raie optique, et donc de chaque raie RF : c'est le principe de la spectroscopie dual-comb. Une phase spectrale quadratique φₙ = β·n² (chirp) étale l'interférogramme sans changer le module du spectre RF.</p></div>
+ <div><h3>Absorption et phase</h3><p>Une raie lorentzienne sur le trajet du peigne 1 modifie l'amplitude et la phase (Kramers-Kronig) de chaque raie optique, et donc de chaque raie RF : c'est le principe de la spectroscopie dual-comb.</p></div>
 </section>
 <footer class="band" style="padding-top:0">Modèle idéal : raies infiniment fines, cohérence mutuelle parfaite, pas de bruit, photodiode suivie d'un filtre passe-bas à f<sub>rep</sub>/2. Amplitudes normalisées.</footer>
 
@@ -107,24 +107,23 @@ footer{color:var(--mut);font-size:13px}
 {
 const $=s=>document.querySelector(s);
 const C=[
- {id:'frep',g:'peignes',lab:'Cadence f_rep (peigne 1)',min:1,max:40,step:0.5,v:10,mul:1e9,u:'GHz',d:1},
- {id:'dfrep',g:'peignes',lab:'Écart de cadence Δf_rep',min:3,max:7,step:0.01,v:5,log:1},
- {id:'doff',g:'peignes',lab:'Décalage de porteuse δ',min:0,max:300,step:0.5,v:20,mul:1e6,u:'MHz',d:1},
+ {id:'frep',g:'peignes',lab:'Cadence f_rep (peigne 1)',min:6,max:10.6,step:0.005,v:10,log:1},
+ {id:'dfrep',g:'peignes',lab:'Écart de cadence Δf_rep',min:0,max:7,step:0.005,v:5,log:1},
+ {id:'doff',g:'peignes',lab:'Décalage de porteuse δ',min:3,max:10.3,step:0.005,v:7.30103,log:1},
  {id:'N',g:'peignes',lab:"Raies de part et d'autre, N",min:1,max:150,step:1,v:50,mul:1,u:'',d:0},
- {id:'beta',g:'peignes',lab:'Chirp différentiel β (rad)',min:-0.05,max:0.05,step:0.0005,v:0,mul:1,u:'',d:4},
  {id:'win',g:'aff',lab:'Fenêtre temporelle',min:-2,max:0.6,step:0.01,v:0.4,log:1},
- {id:'nua',g:'abs',lab:'Centre de la raie',min:-500,max:500,step:1,v:120,mul:1e9,u:'GHz',d:0},
- {id:'gam',g:'abs',lab:'Demi-largeur γ',min:0.5,max:60,step:0.5,v:15,mul:1e9,u:'GHz',d:1},
+ {id:'nua',g:'abs',lab:'Centre de la raie',min:-1,max:1,step:0.005,v:0.24,rel:1},
+ {id:'gam',g:'abs',lab:'Demi-largeur γ',min:-3,max:0,step:0.01,v:-1.52,log:1,rel:1},
  {id:'alpha',g:'abs',lab:'Absorbance au centre',min:0,max:3,step:0.05,v:1.5,mul:1,u:'',d:2}
 ];
 const host={peignes:$('#g-peignes'),aff:$('#g-aff'),abs:$('#absbox')};
 for(const c of C)host[c.g].insertAdjacentHTML('beforeend',`<label class="row" for="${c.id}"><span>${c.lab}</span><output class="num" id="o-${c.id}"></output><input type="range" id="${c.id}" min="${c.min}" max="${c.max}" step="${c.step}" value="${c.v}"></label>`);
 
 const PR={
- typique:{frep:10,dfrep:5,doff:20,N:50,beta:0,win:0.4,abs:false,env:'plat'},
- absorption:{frep:10,dfrep:5,doff:20,N:50,beta:0,win:0.4,abs:true,env:'plat',nua:120,gam:15,alpha:1.5},
- repliement:{frep:10,dfrep:5.78,doff:20,N:50,beta:0,win:0.4,abs:false,env:'plat'},
- chirp:{frep:10,dfrep:5,doff:20,N:50,beta:0.01,win:0.4,abs:false,env:'gauss'}
+ typique:{frep:10,dfrep:5,doff:7.30103,N:50,win:0.4,abs:false,env:'plat'},
+ absorption:{frep:10,dfrep:5,doff:7.30103,N:50,win:0.4,abs:true,env:'plat',nua:0.24,gam:-1.52,alpha:1.5},
+ repliement:{frep:10,dfrep:5.78,doff:7.30103,N:50,win:0.4,abs:false,env:'plat'},
+ basse:{frep:6,dfrep:3,doff:5.39794,N:50,win:0.4,abs:false,env:'plat'}
 };
 function applyPreset(name){const p=PR[name];if(!p)return;
  if(p.N!=null)$('#N').value=p.N; if(p.frep!=null)$('#frep').value=p.frep;
@@ -134,7 +133,7 @@ function applyPreset(name){const p=PR[name];if(!p)return;
 function mark(name){for(const b of document.querySelectorAll('#presets button'))b.setAttribute('aria-pressed',b.dataset.p===name)}
 
 const P={};
-function bounds(){const lim=Math.round(+$('#N').value*+$('#frep').value);const e=$('#nua');e.min=-lim;e.max=lim}
+function bounds(){$('#doff').max=Math.log10(10**+$('#frep').value/2).toFixed(3)}
 function fmtU(x,base){const a=Math.abs(x);let k,u;
  if(base==='Hz'){[k,u]=a>=1e9?[1e9,'GHz']:a>=1e6?[1e6,'MHz']:a>=1e3?[1e3,'kHz']:[1,'Hz']}
  else{[k,u]=a>=1?[1,'s']:a>=1e-3?[1e-3,'ms']:a>=1e-6?[1e-6,'µs']:a>=1e-9?[1e-9,'ns']:[1e-12,'ps']}
@@ -142,17 +141,17 @@ function fmtU(x,base){const a=Math.abs(x);let k,u;
 const loc=v=>(+v.toPrecision(4)).toLocaleString('fr-FR');
 function fmt(x,base){const[k,u]=fmtU(x,base);return loc(x/k)+' '+u}
 function read(){
- for(const c of C){const x=+$('#'+c.id).value;P[c.id]=c.log?10**x:x*c.mul;
+ for(const c of C){const x=+$('#'+c.id).value;P[c.id]=(c.log?10**x:c.rel?x:x*c.mul)*(c.rel?P.N*P.frep:1);
   const o=$('#o-'+c.id);
-  o.textContent=c.id==='dfrep'?fmt(P.dfrep,'Hz'):c.id==='win'?loc(P.win)+' × 1/Δf_rep':x.toLocaleString('fr-FR',{minimumFractionDigits:c.d,maximumFractionDigits:c.d})+(c.u?' '+c.u:'')}
+  o.textContent=c.id==='win'?loc(P.win)+' × 1/Δf_rep':(c.log||c.rel)?fmt(P[c.id],'Hz'):x.toLocaleString('fr-FR',{minimumFractionDigits:c.d,maximumFractionDigits:c.d})+(c.u?' '+c.u:'')}
  P.abs=$('#abs').checked;P.env=$('#env').value;$('#absbox').hidden=!P.abs}
 
 function compute(){
- const{frep,dfrep,doff,N,beta}=P;
+ const{frep,dfrep,doff,N}=P;
  const a=n=>P.env==='gauss'?Math.exp(-((1.6*n/N)**2)):1;
  const tr=nu=>{if(!P.abs)return[1,0];const x=(nu-P.nua)/P.gam,d=1+x*x;return[Math.exp(-P.alpha/2/d),-P.alpha/2*x/d]};
  const c1=[],c2=[],b=[];let folded=0;
- for(let m=-N;m<=N;m++){const nu=m*frep,[t,p]=tr(nu);c1.push({nu,a0:a(m),amp:a(m)*t,ph:beta*m*m+p})}
+ for(let m=-N;m<=N;m++){const nu=m*frep,[t,p]=tr(nu);c1.push({nu,a0:a(m),amp:a(m)*t,ph:p})}
  const f2=frep+dfrep;
  for(let n=-N;n<=N;n++)c2.push({nu:doff+n*f2,amp:a(n)});
  for(let i=0;i<c1.length;i++){const m=i-N,l=c1[i],n0=Math.round((l.nu-doff)/f2);
