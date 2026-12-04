@@ -2,15 +2,15 @@
 
 Simulations pédagogiques d'optique et de physique des lasers, qui tournent directement dans le navigateur (HTML + JavaScript, sans installation ni serveur).
 
-**Site :** https://p-h-hanzard.github.io/simulations/
+**Site :** https://VOTRE-IDENTIFIANT.github.io/simulations/
 
 ## Simulations
 
 | Simulation | Dossier | Contenu |
 |---|---|---|
-| Battement de deux peignes (dual-comb) | `peignes/dual-comb/` | Spectre optique, interférogramme, spectre RF, repliement, absorption, chirp |
+| Battement de deux peignes (dual-comb) | `peignes/dual-comb/` | Spectre optique, interférogramme, spectre RF, repliement, absorption ; notes de cours dans `theorie.html` |
 
-Liens directs vers les préréglages : ajouter `#typique`, `#absorption`, `#repliement` ou `#chirp` à l'URL de la simulation.
+Liens directs vers les préréglages : ajouter `#typique`, `#absorption`, `#repliement` ou `#basse` à l'URL de la simulation.
 
 ## Arborescence
 
@@ -21,7 +21,8 @@ simulations/
 ├── LICENSE
 └── peignes/                   un dossier par thème
     └── dual-comb/
-        └── index.html         une simulation = un dossier
+        ├── index.html         une simulation = un dossier
+        └── theorie.html       formalisme et équations
 ```
 
 ## Ajouter une simulation
