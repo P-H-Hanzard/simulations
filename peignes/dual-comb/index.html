@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Battement dual-comb</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: instrument de TP, précis et calme
+   IDEA: face avant d'un banc de mesure à trois voies (analyseur optique, oscilloscope, analyseur RF)
+   PICTURE: les trois écrans liés, pilotés en direct par les réglages
+   COLOUR and TYPE: blanc et encre ; peigne 1 framboise, peigne 2 bleu, RF orange ; IBM Plex Sans + Mono
+   LAYOUT: titre, mesures clés, écrans à gauche, réglages à droite ; empilé sous 900px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1113);--ink:light-dark(#16181b,#e8eaed);--mut:light-dark(#5f656c,#9aa1a9);--line:light-dark(#e2e4e7,#2a2e33);--panel:light-dark(#f6f5f3,#171a1d);--c1:light-dark(#c2255c,#ff6b9a);--c2:light-dark(#1864ab,#5aa9ff);--rf:light-dark(#d9480f,#ff922b);--warn:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px);max-width:1340px;margin:0 auto}
+h1{font-size:clamp(28px,4vw,44px);line-height:1.05;margin:0 0 10px;text-wrap:balance;font-weight:700}
+h2{font-size:20px;margin:0 0 8px}
+.num{font-family:"IBM Plex Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;white-space:nowrap}
+:focus-visible{outline:2px solid var(--c2);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<span id="probe" style="position:absolute;visibility:hidden"></span>
+
+<style>.lede{color:var(--mut);max-width:72ch;margin:0}</style>
+<header class="band" style="padding-bottom:0">
+<p style="margin:0 0 10px;font-size:14px"><a href="../../" style="color:var(--c2)">← Toutes les simulations</a></p>
+<h1>Deux peignes de fréquences, un battement radiofréquence</h1>
+<p class="lede">Deux peignes électro-optiques de cadences légèrement différentes interfèrent sur une photodiode : chaque paire de raies optiques produit une raie RF. Faites varier les paramètres et suivez l'effet sur le spectre optique, l'interférogramme et le spectre RF.</p>
+</header>
+
+<style>
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.stats div{background:var(--bg);padding:10px 14px}
+.stats b{display:block;font:500 20px/1.3 "IBM Plex Mono",ui-monospace,monospace;white-space:nowrap}
+.stats span{font-size:13px;color:var(--mut)}
+.status{margin:10px 0 0;font-size:15px;max-width:90ch}.status.bad{color:var(--warn)}
+</style>
+<section class="band" style="padding-block:18px 0">
+<div class="stats" id="stats"></div>
+<p id="status" class="status"></p>
+</section>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:24px;padding-top:16px}
+figure{margin:0 0 18px}
+figcaption{font-size:14px;color:var(--mut);margin-bottom:6px}figcaption b{color:var(--ink);font-size:15px;margin-right:6px}
+.fig{position:relative;height:230px;border:1px solid var(--line);border-radius:10px}
+.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:-1px;margin:0 4px 0 10px}
+.note{font-size:13px;color:var(--warn)}
+.ctl{background:var(--panel);border-radius:12px;padding:16px 18px;align-self:start;position:sticky;top:12px}
+.ctl h2{font-size:15px;margin:18px 0 2px;color:var(--mut);font-weight:600}.ctl h2:first-child{margin-top:0}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;margin:6px 0;font-size:14px;align-items:baseline}
+.row output{font-size:13px}
+.row input{grid-column:1/-1;width:100%;height:30px;accent-color:var(--c1);margin:0}
+.presets{display:flex;flex-wrap:wrap;gap:6px}
+button,select{font:inherit;font-size:15px;min-height:40px;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);cursor:pointer}
+select{font-size:16px;width:100%}
+button[aria-pressed=true]{border-color:var(--c1);color:var(--c1);font-weight:600}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;font-size:14px}.chk input{width:20px;height:20px;accent-color:var(--c1)}
+#absbox[hidden]{display:none}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}.ctl{position:static}}
+</style>
+<main class="band main">
+<div class="plots">
+ <figure><figcaption><b>Spectre optique</b>autour de la porteuse ν₀<span class="sw" style="background:var(--c1)"></span>peigne 1 (vers le haut)<span class="sw" style="background:var(--c2)"></span>peigne 2 (vers le bas)</figcaption><div class="fig"><canvas id="cvO" aria-label="Spectre optique des deux peignes"></canvas></div></figure>
+ <figure><figcaption><b>Interférogramme</b>signal de la photodiode, filtré à f<sub>rep</sub>/2 ; pointillés tous les 1/Δf<sub>rep</sub> <span id="tnote" class="note"></span></figcaption><div class="fig"><canvas id="cvT" aria-label="Interférogramme temporel"></canvas></div></figure>
+ <figure><figcaption><b>Spectre RF</b>module des raies de battement<span class="sw" style="background:var(--rf)"></span>raies directes<span class="sw" style="background:var(--warn)"></span>raies repliées<span id="refl"></span></figcaption><div class="fig"><canvas id="cvR" aria-label="Spectre RF du battement"></canvas></div></figure>
+</div>
+<aside class="ctl" aria-label="Réglages">
+ <h2>Préréglages</h2>
+ <div class="presets" id="presets">
+  <button data-p="typique">Typique</button><button data-p="absorption">Absorption</button><button data-p="repliement">Repliement</button><button data-p="chirp">Chirp</button>
+ </div>
+ <h2>Peignes</h2><div id="g-peignes"></div>
+ <label class="row"><span>Enveloppe spectrale</span><span></span><select id="env"><option value="plat">Plate (raies d'égale amplitude)</option><option value="gauss">Gaussienne</option></select></label>
+ <h2>Affichage</h2><div id="g-aff"></div>
+ <h2>Échantillon sur le peigne 1</h2>
+ <label class="chk"><input type="checkbox" id="abs"> Raie d'absorption lorentzienne</label>
+ <div id="absbox" hidden></div>
+</aside>
+</main>
+
+<style>
+.theory{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px 32px;border-top:1px solid var(--line)}
+.theory h3{font-size:16px;margin:0 0 4px}.theory p{margin:0;font-size:15px;max-width:60ch}
+.eq{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:14px;display:block;margin:6px 0;overflow-wrap:anywhere}
+footer{color:var(--mut);font-size:13px}
+</style>
+<section class="band theory">
+ <div><h3>Deux peignes</h3><p>Issus du même laser continu, les peignes EO partagent la porteuse ν₀. Le second est décalé de δ (par exemple par un modulateur acousto-optique) et sa cadence diffère de Δf<sub>rep</sub>.
+ <span class="eq">ν₁,ₙ = ν₀ + n·f<sub>rep</sub></span><span class="eq">ν₂,ₙ = ν₀ + δ + n·(f<sub>rep</sub> + Δf<sub>rep</sub>)</span></p></div>
+ <div><h3>Le battement</h3><p>La paire de raies d'indice n bat à f<sub>n</sub> = |δ + n·Δf<sub>rep</sub>|. Le spectre optique est recopié dans le domaine RF, comprimé d'un facteur f<sub>rep</sub>/Δf<sub>rep</sub>. L'interférogramme se répète toutes les 1/Δf<sub>rep</sub>.</p></div>
+ <div><h3>Éviter le repliement</h3><p>Chaque raie RF doit rester entre 0 et f<sub>rep</sub>/2 :
+ <span class="eq">δ > N·Δf<sub>rep</sub> et δ + N·Δf<sub>rep</sub> < f<sub>rep</sub>/2</span>Le meilleur choix est δ = f<sub>rep</sub>/4, ce qui autorise Δf<sub>rep</sub> ≤ f<sub>rep</sub>/(4N).</p></div>
+ <div><h3>Absorption et phase</h3><p>Une raie lorentzienne sur le trajet du peigne 1 modifie l'amplitude et la phase (Kramers-Kronig) de chaque raie optique, et donc de chaque raie RF : c'est le principe de la spectroscopie dual-comb. Une phase spectrale quadratique φₙ = β·n² (chirp) étale l'interférogramme sans changer le module du spectre RF.</p></div>
+</section>
+<footer class="band" style="padding-top:0">Modèle idéal : raies infiniment fines, cohérence mutuelle parfaite, pas de bruit, photodiode suivie d'un filtre passe-bas à f<sub>rep</sub>/2. Amplitudes normalisées.</footer>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const C=[
+ {id:'frep',g:'peignes',lab:'Cadence f_rep (peigne 1)',min:1,max:40,step:0.5,v:10,mul:1e9,u:'GHz',d:1},
+ {id:'dfrep',g:'peignes',lab:'Écart de cadence Δf_rep',min:3,max:7,step:0.01,v:5,log:1},
+ {id:'doff',g:'peignes',lab:'Décalage de porteuse δ',min:0,max:300,step:0.5,v:20,mul:1e6,u:'MHz',d:1},
+ {id:'N',g:'peignes',lab:"Raies de part et d'autre, N",min:1,max:150,step:1,v:50,mul:1,u:'',d:0},
+ {id:'beta',g:'peignes',lab:'Chirp différentiel β (rad)',min:-0.05,max:0.05,step:0.0005,v:0,mul:1,u:'',d:4},
+ {id:'win',g:'aff',lab:'Fenêtre temporelle',min:-2,max:0.6,step:0.01,v:0.4,log:1},
+ {id:'nua',g:'abs',lab:'Centre de la raie',min:-500,max:500,step:1,v:120,mul:1e9,u:'GHz',d:0},
+ {id:'gam',g:'abs',lab:'Demi-largeur γ',min:0.5,max:60,step:0.5,v:15,mul:1e9,u:'GHz',d:1},
+ {id:'alpha',g:'abs',lab:'Absorbance au centre',min:0,max:3,step:0.05,v:1.5,mul:1,u:'',d:2}
+];
+const host={peignes:$('#g-peignes'),aff:$('#g-aff'),abs:$('#absbox')};
+for(const c of C)host[c.g].insertAdjacentHTML('beforeend',`<label class="row" for="${c.id}"><span>${c.lab}</span><output class="num" id="o-${c.id}"></output><input type="range" id="${c.id}" min="${c.min}" max="${c.max}" step="${c.step}" value="${c.v}"></label>`);
+
+const PR={
+ typique:{frep:10,dfrep:5,doff:20,N:50,beta:0,win:0.4,abs:false,env:'plat'},
+ absorption:{frep:10,dfrep:5,doff:20,N:50,beta:0,win:0.4,abs:true,env:'plat',nua:120,gam:15,alpha:1.5},
+ repliement:{frep:10,dfrep:5.78,doff:20,N:50,beta:0,win:0.4,abs:false,env:'plat'},
+ chirp:{frep:10,dfrep:5,doff:20,N:50,beta:0.01,win:0.4,abs:false,env:'gauss'}
+};
+function applyPreset(name){const p=PR[name];if(!p)return;
+ if(p.N!=null)$('#N').value=p.N; if(p.frep!=null)$('#frep').value=p.frep;
+ bounds();
+ for(const k in p){const el=$('#'+k);if(!el)continue;if(el.type==='checkbox')el.checked=p[k];else el.value=p[k]}
+ mark(name);update()}
+function mark(name){for(const b of document.querySelectorAll('#presets button'))b.setAttribute('aria-pressed',b.dataset.p===name)}
+
+const P={};
+function bounds(){const lim=Math.round(+$('#N').value*+$('#frep').value);const e=$('#nua');e.min=-lim;e.max=lim}
+function fmtU(x,base){const a=Math.abs(x);let k,u;
+ if(base==='Hz'){[k,u]=a>=1e9?[1e9,'GHz']:a>=1e6?[1e6,'MHz']:a>=1e3?[1e3,'kHz']:[1,'Hz']}
+ else{[k,u]=a>=1?[1,'s']:a>=1e-3?[1e-3,'ms']:a>=1e-6?[1e-6,'µs']:a>=1e-9?[1e-9,'ns']:[1e-12,'ps']}
+ return[k,u]}
+const loc=v=>(+v.toPrecision(4)).toLocaleString('fr-FR');
+function fmt(x,base){const[k,u]=fmtU(x,base);return loc(x/k)+' '+u}
+function read(){
+ for(const c of C){const x=+$('#'+c.id).value;P[c.id]=c.log?10**x:x*c.mul;
+  const o=$('#o-'+c.id);
+  o.textContent=c.id==='dfrep'?fmt(P.dfrep,'Hz'):c.id==='win'?loc(P.win)+' × 1/Δf_rep':x.toLocaleString('fr-FR',{minimumFractionDigits:c.d,maximumFractionDigits:c.d})+(c.u?' '+c.u:'')}
+ P.abs=$('#abs').checked;P.env=$('#env').value;$('#absbox').hidden=!P.abs}
+
+function compute(){
+ const{frep,dfrep,doff,N,beta}=P;
+ const a=n=>P.env==='gauss'?Math.exp(-((1.6*n/N)**2)):1;
+ const tr=nu=>{if(!P.abs)return[1,0];const x=(nu-P.nua)/P.gam,d=1+x*x;return[Math.exp(-P.alpha/2/d),-P.alpha/2*x/d]};
+ const c1=[],c2=[],b=[];let folded=0;
+ for(let m=-N;m<=N;m++){const nu=m*frep,[t,p]=tr(nu);c1.push({nu,a0:a(m),amp:a(m)*t,ph:beta*m*m+p})}
+ const f2=frep+dfrep;
+ for(let n=-N;n<=N;n++)c2.push({nu:doff+n*f2,amp:a(n)});
+ for(let i=0;i<c1.length;i++){const m=i-N,l=c1[i],n0=Math.round((l.nu-doff)/f2);
+  for(let n=n0-1;n<=n0+1;n++){if(n<-N||n>N)continue;const r=c2[n+N];let f=l.nu-r.nu;if(Math.abs(f)>frep/2)continue;
+   let ph=l.ph;const fold=n!==m||f<0;if(f<0){f=-f;ph=-ph}if(fold)folded++;
+   b.push({f,A:l.amp*r.amp,A0:l.a0*r.amp,ph,fold})}}
+ return{c1,c2,b,folded}}
+
+const probe=$('#probe');
+const col=v=>{probe.style.color=`var(${v})`;return getComputedStyle(probe).color};
+let K={};
+function setup(cv){const r=cv.getBoundingClientRect(),dp=devicePixelRatio||1,w=Math.max(1,Math.round(r.width)),h=Math.max(1,Math.round(r.height));
+ if(cv.width!==w*dp||cv.height!==h*dp){cv.width=w*dp;cv.height=h*dp}
+ const x=cv.getContext('2d');x.setTransform(dp,0,0,dp,0,0);x.clearRect(0,0,w,h);return{x,w,h}}
+function ticks(a,b,n){const sp=b-a;if(!(sp>0))return[a];const raw=sp/n,p=10**Math.floor(Math.log10(raw)),m=raw/p,st=(m<1.5?1:m<3?2:m<7?5:10)*p,o=[];
+ for(let v=Math.ceil(a/st)*st;v<=b+st*1e-9;v+=st)o.push(Math.abs(v)<st*1e-9?0:v);return o}
+function frame(g,xa,xb,ya,yb,base){
+ const L=46,R=12,T=10,B=26,pw=g.w-L-R,ph=g.h-T-B,x=g.x;
+ const X=v=>L+(v-xa)/(xb-xa)*pw,Y=v=>T+(1-(v-ya)/(yb-ya))*ph;
+ const[k,u]=fmtU(Math.max(Math.abs(xa),Math.abs(xb)),base);
+ x.font='12px "IBM Plex Mono",ui-monospace,monospace';x.lineWidth=1;x.textBaseline='top';x.textAlign='center';
+ for(const t of ticks(xa,xb,Math.max(2,Math.floor(pw/95)))){const px=Math.round(X(t))+.5;x.strokeStyle=K.line;x.beginPath();x.moveTo(px,T);x.lineTo(px,T+ph);x.stroke();x.fillStyle=K.mut;x.fillText(loc(t/k),px,T+ph+6)}
+ x.textAlign='right';x.fillStyle=K.mut;x.fillText(u,L-8,T+ph+6);
+ return{X,Y,L,T,pw,ph}}
+const seg=(x,a,b,c,d)=>{x.beginPath();x.moveTo(a,b);x.lineTo(c,d);x.stroke()};
+
+function drawOpt(S){const g=setup($('#cvO')),x=g.x,span=(P.N+1.5)*P.frep,F=frame(g,-span,span,-1.18,1.18,'Hz');
+ x.strokeStyle=K.ink;x.globalAlpha=.35;seg(x,F.L,F.Y(0),F.L+F.pw,F.Y(0));x.globalAlpha=1;
+ x.lineWidth=Math.max(1,Math.min(3,F.pw/(2*P.N+1)*.45));
+ if(P.abs){x.strokeStyle=K.c1;x.globalAlpha=.25;for(const l of S.c1)seg(x,F.X(l.nu),F.Y(0),F.X(l.nu),F.Y(l.a0));x.globalAlpha=1}
+ x.strokeStyle=K.c1;for(const l of S.c1)seg(x,F.X(l.nu),F.Y(0),F.X(l.nu),F.Y(l.amp));
+ x.strokeStyle=K.c2;for(const l of S.c2)seg(x,F.X(l.nu),F.Y(0),F.X(l.nu),F.Y(-l.amp));
+ if(P.abs){x.strokeStyle=K.ink;x.lineWidth=1.25;x.setLineDash([4,3]);x.beginPath();
+  for(let i=0;i<=400;i++){const nu=-span+2*span*i/400,z=(nu-P.nua)/P.gam,t=Math.exp(-P.alpha/2/(1+z*z));i?x.lineTo(F.X(nu),F.Y(t)):x.moveTo(F.X(nu),F.Y(t))}
+  x.stroke();x.setLineDash([])}}
+
+function drawTime(S){const g=setup($('#cvT')),x=g.x,Tw=P.win/P.dfrep,t0=-Tw/2,F=frame(g,t0,t0+Tw,-1.12,1.12,'s');
+ const Ns=Math.min(16384,Math.max(2048,Math.round(F.pw*8))),dt=Tw/(Ns-1),re=new Float64Array(Ns),im=new Float64Array(Ns);
+ let tot=0,fmax=0;
+ for(const b of S.b){const w=2*Math.PI*b.f*dt,c=Math.cos(w),s=Math.sin(w),ph=b.ph+2*Math.PI*b.f*t0;let zr=b.A*Math.cos(ph),zi=b.A*Math.sin(ph);tot+=b.A0;fmax=Math.max(fmax,b.f);
+  for(let k=0;k<Ns;k++){re[k]+=zr;im[k]+=zi;const nr=zr*c-zi*s;zi=zr*s+zi*c;zr=nr}}
+ tot=tot||1;const W=Math.ceil(F.pw)+1,mn=new Float64Array(W).fill(Infinity),mx=new Float64Array(W).fill(-Infinity),ev=new Float64Array(W);
+ for(let k=0;k<Ns;k++){const i=Math.round(k/(Ns-1)*(W-1)),v=re[k]/tot,e=Math.hypot(re[k],im[k])/tot;if(v<mn[i])mn[i]=v;if(v>mx[i])mx[i]=v;if(e>ev[i])ev[i]=e}
+ x.strokeStyle=K.mut;x.setLineDash([2,4]);for(let j=Math.ceil(t0*P.dfrep);j<=(t0+Tw)*P.dfrep;j++)seg(x,F.X(j/P.dfrep),F.T,F.X(j/P.dfrep),F.T+F.ph);x.setLineDash([]);
+ x.fillStyle=K.rf;x.globalAlpha=.16;x.beginPath();for(let i=0;i<W;i++)x.lineTo(F.L+i,F.Y(ev[i]));for(let i=W-1;i>=0;i--)x.lineTo(F.L+i,F.Y(-ev[i]));x.fill();x.globalAlpha=1;
+ const ok=fmax*dt<0.25;$('#tnote').textContent=ok?'':'— porteuse non résolue à cette échelle : seule l’enveloppe est tracée, réduisez la fenêtre.';
+ if(ok){x.strokeStyle=K.rf;x.lineWidth=1;x.beginPath();for(let i=0;i<W;i++){if(mn[i]===Infinity)continue;x.lineTo(F.L+i,F.Y(mn[i]));x.lineTo(F.L+i,F.Y(mx[i]))}x.stroke()}
+ else{x.strokeStyle=K.rf;x.lineWidth=1.25;x.beginPath();for(let i=0;i<W;i++)x.lineTo(F.L+i,F.Y(ev[i]));x.stroke()}}
+
+function drawRF(S){const g=setup($('#cvR')),x=g.x;let fm=0;for(const b of S.b)fm=Math.max(fm,b.f);
+ const ny=P.frep/2,xb=Math.min(ny,Math.max(fm*1.15,P.dfrep*4)),F=frame(g,0,xb,0,1.12,'Hz');
+ x.lineWidth=Math.max(1,Math.min(3,F.pw*P.dfrep/xb*.4));
+ if(P.abs){x.strokeStyle=K.mut;x.globalAlpha=.35;for(const b of S.b)seg(x,F.X(b.f),F.Y(0),F.X(b.f),F.Y(b.A0));x.globalAlpha=1}
+ for(const b of S.b){x.strokeStyle=b.fold?K.warn:K.rf;seg(x,F.X(b.f),F.Y(0),F.X(b.f),F.Y(b.A))}
+ x.strokeStyle=K.ink;x.globalAlpha=.35;x.lineWidth=1;seg(x,F.L,F.Y(0),F.L+F.pw,F.Y(0));x.globalAlpha=1;
+ if(xb>=ny*.999){x.strokeStyle=K.ink;x.setLineDash([5,4]);seg(x,F.X(ny)-1,F.T,F.X(ny)-1,F.T+F.ph);x.setLineDash([]);x.fillStyle=K.ink;x.textAlign='right';x.fillText('f_rep/2',F.X(ny)-6,F.T+2)}
+ $('#refl').innerHTML=P.abs?'<span class="sw" style="background:var(--mut);opacity:.5"></span>sans échantillon':''}
+
+function stats(S){const{frep,dfrep,doff,N}=P;
+ const items=[[fmt(2*N*frep,'Hz'),`largeur optique (${2*N+1} raies par peigne)`],[loc(frep/dfrep),'facteur de compression f_rep/Δf_rep'],[fmt(2*N*dfrep,'Hz'),'bande RF occupée, autour de δ'],[fmt(1/dfrep,'s'),"période de l'interférogramme"],[fmt(Math.max(0,Math.min(doff,frep/2-doff))/N,'Hz'),'Δf_rep maximal sans repliement']];
+ $('#stats').innerHTML=items.map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join('');
+ const st=$('#status'),c1=doff>N*dfrep,c2=doff+N*dfrep<frep/2;
+ if(c1&&c2&&!S.folded){st.className='status';st.textContent='Pas de repliement : chaque paire de raies optiques a sa propre fréquence RF, entre 0 et f_rep/2.'}
+ else{st.className='status bad';st.textContent=`Repliement : ${S.folded} raie(s) RF repliée(s). `+(!c1?'δ est inférieur à N·Δf_rep, des raies passent sous 0 Hz et se superposent à leurs symétriques. ':'')+(!c2?'δ + N·Δf_rep dépasse f_rep/2, des raies battent avec la raie voisine de l’autre peigne. ':'')+'Diminuez Δf_rep ou N, ou rapprochez δ de f_rep/4.'}}
+
+let raf=0;
+function render(){raf=0;read();K={ink:col('--ink'),mut:col('--mut'),line:col('--line'),c1:col('--c1'),c2:col('--c2'),rf:col('--rf'),warn:col('--warn')};
+ const S=compute();stats(S);drawOpt(S);drawTime(S);drawRF(S)}
+function update(){if(!raf)raf=requestAnimationFrame(render)}
+
+document.querySelector('.ctl').addEventListener('input',e=>{if(e.target.id==='N'||e.target.id==='frep')bounds();mark('');update()});
+$('#presets').addEventListener('click',e=>{const p=e.target.dataset.p;if(!p)return;applyPreset(p);try{history.replaceState(null,'','#'+p)}catch(_){try{location.hash=p}catch(__){}}});
+const ro=new ResizeObserver(update);for(const f of document.querySelectorAll('.fig'))ro.observe(f);
+const mo=new MutationObserver(update);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','class']});
+try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',update)}catch(_){}
+window.addEventListener('hashchange',()=>applyPreset(location.hash.slice(1)));
+bounds();
+const h=location.hash.slice(1);if(PR[h])applyPreset(h);else{mark('typique');update()}
+}
+</script>
+</body>
+</html>
