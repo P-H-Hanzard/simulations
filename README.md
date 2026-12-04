@@ -2,7 +2,7 @@
 
 Simulations pédagogiques d'optique et de physique des lasers, qui tournent directement dans le navigateur (HTML + JavaScript, sans installation ni serveur).
 
-**Site :** https://VOTRE-IDENTIFIANT.github.io/simulations/
+**Site :** https://p-h-hanzard.github.io/simulations/
 
 ## Simulations
 
